@@ -2304,7 +2304,7 @@ static void drawImpl(const DrawCall& dc)
 		static uint32_t fr = 0; static int lines = 0;
 		static float mapM[16], recvT[16], recvO[16], lastMap[16];
 		static bool hMap = false, hT = false, hO = false;
-		static std::map<uint64_t, int> curKeys, prevKeys; static int nDiffLines = 0;
+		static std::map<uint64_t, int> curKeys, prevKeys, mainKeys, prevMainKeys; static int nDiffLines = 0;
 		static int nMapDraws = 0, nRecvDraws = 0, nStale = 0; static float maxStale = 0; static uint32_t staleHash = 0; static int staleLines = 0;
 		if (on && lines < 400)
 		{
@@ -2324,12 +2324,12 @@ static void drawImpl(const DrawCall& dc)
 				{
 					// which mesh groups drawn into the map changed their number of draws since the previous frame
 					std::string ch; int n = 0;
-					for (auto& kv : curKeys) { int pv = prevKeys.count(kv.first) ? prevKeys[kv.first] : 0; if (pv != kv.second && n < 8) { char b[80]; snprintf(b, sizeof b, " %llx:%d>%d", (unsigned long long)kv.first, pv, kv.second); ch += b; n++; } }
+					for (auto& kv : curKeys) { int pv = prevKeys.count(kv.first) ? prevKeys[kv.first] : 0; if (pv != kv.second && n < 8) { char b[120]; int mc = mainKeys.count(kv.first) ? mainKeys[kv.first] : 0, mp = prevMainKeys.count(kv.first) ? prevMainKeys[kv.first] : 0; snprintf(b, sizeof b, " %llx:map %d>%d main %d>%d", (unsigned long long)kv.first, pv, kv.second, mp, mc); ch += b; n++; } }
 					for (auto& kv : prevKeys) if (!curKeys.count(kv.first) && n < 8) { char b[80]; snprintf(b, sizeof b, " %llx:%d>0", (unsigned long long)kv.first, kv.second); ch += b; n++; }
 					if (n) { log("SHD frame %u: %d map draws, changed groups:%s", fr, nMapDraws, ch.c_str()); nDiffLines++; }
 				}
-				if (hMap) { prevKeys.swap(curKeys); }
-				curKeys.clear();
+				if (hMap) { prevKeys.swap(curKeys); prevMainKeys.swap(mainKeys); }
+				curKeys.clear(); mainKeys.clear();
 				fr = gFrameNo; hMap = hT = hO = false; nMapDraws = nRecvDraws = 0; nStale = 0; maxStale = 0; staleHash = 0;
 			}
 			uint32_t rw = 0, rh = 0; targetSize(dev.rt0, rw, rh);
@@ -2339,6 +2339,7 @@ static void drawImpl(const DrawCall& dc)
 					if (cc.regSet == 2 && cc.name == name && cc.regIndex + 4 <= 256) { memcpy(dst, dev.vsF + 4 * cc.regIndex, 64); return true; }
 				return false;
 			};
+			if (!intoMap && hMap) mainKeys[((uint64_t)dc.primCount << 40) ^ ((uint64_t)dc.numVertices << 20) ^ dc.startIndex ^ ((uint64_t)(uint32_t)dc.baseVertex << 8)]++;
 			if (intoMap) { nMapDraws++; if (!hMap) hMap = grab("WorldViewProjection", mapM); curKeys[((uint64_t)dc.primCount << 40) ^ ((uint64_t)dc.numVertices << 20) ^ dc.startIndex ^ ((uint64_t)(uint32_t)dc.baseVertex << 8)]++; }
 			else if (isBack(dev.rt0))
 			{
