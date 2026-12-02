@@ -2398,6 +2398,19 @@ static void drawImpl(const DrawCall& dc)
 							float v = px[((size_t)y * 1024 + x) * 4];
 							if (v < 0.999f) { cov++; sx += x; sy += y; sz += v; if (v < mn) mn = v; }
 						}
+					{
+						// /sdcard/cc3_shmaps.bin: 6 consecutive maps (uint32 frame, then 1024x1024 uint16: (z-0.15)/0.85*65535, 65535 = empty) once the camera has been moving for 5 frames
+						static uint32_t prevCov = 0, dumped = 0; static int moving = 0; static bool dumping = false;
+						moving = cov != prevCov ? moving + 1 : 0; prevCov = cov;
+						if (!dumping && moving >= 5 && gFrameNo > 400 && dumped == 0) dumping = true;
+						if (dumping && dumped < 6)
+						{
+							static std::vector<uint16_t> q; q.resize(1024 * 1024);
+							for (size_t i = 0; i < q.size(); i++) { float v = px[i * 4]; q[i] = v >= 0.999f ? 65535 : (uint16_t)std::min(65534.f, std::max(0.f, (v - 0.15f) / 0.85f * 65535.f)); }
+							if (FILE* f = fopen("/sdcard/cc3_shmaps.bin", dumped ? "ab" : "wb")) { uint32_t fn = gFrameNo; fwrite(&fn, 4, 1, f); fwrite(q.data(), 2, q.size(), f); fclose(f); }
+							dumped++; if (dumped >= 6) log("SH maps dumped to /sdcard/cc3_shmaps.bin");
+						}
+					}
 					log("SHM frame %u: covered %u texels centroid %.1f,%.1f mean z %.4f min z %.4f", gFrameNo, cov, cov ? sx / cov : 0.0, cov ? sy / cov : 0.0, cov ? sz / cov : 0.0, (double)mn);
 				}
 				else log("SHM frame %u: readback error %x", gFrameNo, er);
