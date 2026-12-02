@@ -2436,8 +2436,13 @@ static void drawImpl(const DrawCall& dc)
 				static int nSrcUse = 0;
 				if (intoMap ? nSrc++ < 1 : nSrcUse++ < 3)
 				{
-					log("SH VS source:\n%s", shdr::compose(vs->info).c_str());
-					log("SH PS source:\n%s", shdr::compose(ps->info, &vs->info.outputs).c_str());
+					auto dumpSrc = [](const char* what, const std::string& src) {
+						log("SH %s source:", what);
+						size_t a = 0;
+						while (a < src.size()) { size_t b = src.find('\n', a); if (b == std::string::npos) b = src.size(); if (b > a) log("SHS %.*s", (int)std::min<size_t>(b - a, 1900), src.c_str() + a); a = b + 1; }
+					};
+					dumpSrc("VS", shdr::compose(vs->info));
+					dumpSrc("PS", shdr::compose(ps->info, &vs->info.outputs));
 				}
 			}
 		}
