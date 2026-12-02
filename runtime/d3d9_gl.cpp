@@ -1431,11 +1431,11 @@ void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float
 	{
 		static const bool pd = access("/sdcard/cc3_postdiag", F_OK) == 0;
 		static int n = 0;
-		if (pd && !isBack(dev.rt0) && tw == 1024 && th == 1024 && n < 4)
+		if (pd && !isBack(dev.rt0) && tw == 1024 && th == 1024 && n < 500)
 		{
 			n++;
 			uint32_t dw = 0, dh = 0; if (dev.ds) { dw = dev.ds->w; dh = dev.ds->h; }
-			log("SH clear map rt %s flags %x color %08x z %g rects %u | depth surface %s %ux%u", objTag(dev.rt0).c_str(), flags, color, (double)z, count, dev.ds ? objTag(dev.ds).c_str() : "none", dw, dh);
+			log("SH clear map frame %u rt %s flags %x color %08x z %g rects %u | depth surface %s %ux%u", gFrameNo, objTag(dev.rt0).c_str(), flags, color, (double)z, count, dev.ds ? objTag(dev.ds).c_str() : "none", dw, dh);
 		}
 	}
 	if (!m) return;
