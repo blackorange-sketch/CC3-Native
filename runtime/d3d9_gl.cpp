@@ -2719,8 +2719,12 @@ static void drawImpl(const DrawCall& dc)
 		}
 		if (p->at >= 0)
 		{
-			float at[4] = {dev.rs[15] ? (float)dev.rs[25] : 0.f, (dev.rs[24] & 255) / 255.f, 0.f, 0.f};
-			if (!p->shadowValid || memcmp(at, p->atShadow, 16)) { glUniform4f(p->at, at[0], at[1], 0.f, 0.f); memcpy(p->atShadow, at, 16); }
+			// z: depth bias added to what the shadow map pass (1024x1024 R32F target) writes; /sdcard/cc3_shbias holds the value
+			static const float shBias = [] { float v = 0.f; if (FILE* f = fopen("/sdcard/cc3_shbias", "r")) { if (fscanf(f, "%f", &v) != 1) v = 0.f; fclose(f); log("shadow map depth bias %g (cc3_shbias)", (double)v); } return v; }();
+			float zb = 0.f;
+			if (shBias != 0.f && !isBack(dev.rt0)) { uint32_t bw = 0, bh = 0; targetSize(dev.rt0, bw, bh); if (bw == 1024 && bh == 1024) zb = shBias; }
+			float at[4] = {dev.rs[15] ? (float)dev.rs[25] : 0.f, (dev.rs[24] & 255) / 255.f, zb, 0.f};
+			if (!p->shadowValid || memcmp(at, p->atShadow, 16)) { glUniform4f(p->at, at[0], at[1], at[2], 0.f); memcpy(p->atShadow, at, 16); }
 		}
 		p->shadowValid = true;
 	}

@@ -708,6 +708,8 @@ inline bool translate(const uint8_t* bytes, size_t n, ShaderInfo& si)
 		}
 		std::string post;
 		if (t.ocUsed.count(0))
+			post += "  oC0.x += u_at.z;\n";   // depth bias for the R32F shadow map pass (0 everywhere else)
+		if (t.ocUsed.count(0))
 			post += "  if (u_at.x > 0.5) {\n    float aa = oC0.w, ar = u_at.y;\n    int af = int(u_at.x + 0.5);\n"
 			        "    bool ap = af == 1 ? false : af == 2 ? aa < ar : af == 3 ? aa == ar : af == 4 ? aa <= ar : af == 5 ? aa > ar : af == 6 ? aa != ar : af == 7 ? aa >= ar : true;\n"
 			        "    if (!ap) discard;\n  }\n";
