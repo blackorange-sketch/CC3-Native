@@ -2304,8 +2304,8 @@ static void drawImpl(const DrawCall& dc)
 		static uint32_t fr = 0; static int lines = 0;
 		static float mapM[16], recvT[16], recvO[16], lastMap[16];
 		static bool hMap = false, hT = false, hO = false;
-		static int nMapDraws = 0, nRecvDraws = 0;
-		if (on && lines < 240)
+		static int nMapDraws = 0, nRecvDraws = 0, nStale = 0; static float maxStale = 0; static uint32_t staleHash = 0; static int staleLines = 0;
+		if (on && lines < 400)
 		{
 			if (fr != gFrameNo)
 			{
@@ -2318,7 +2318,8 @@ static void drawImpl(const DrawCall& dc)
 					memcpy(lastMap, mapM, sizeof mapM);
 				}
 				else if (fr && !hMap && nRecvDraws > 5) { log("SHF frame %u: map not drawn, %d draws read it", fr, nRecvDraws); lines++; }
-				fr = gFrameNo; hMap = hT = hO = false; nMapDraws = nRecvDraws = 0;
+				if (fr && hMap && nRecvDraws > 5 && staleLines < 200 && (nStale || (fr % 30) == 0)) { log("SHR frame %u: %d draws read the map, %d with a matrix that does not match the map's (max diff %g, fx %08x)", fr, nRecvDraws, nStale, (double)maxStale, staleHash); staleLines++; }
+				fr = gFrameNo; hMap = hT = hO = false; nMapDraws = nRecvDraws = 0; nStale = 0; maxStale = 0; staleHash = 0;
 			}
 			uint32_t rw = 0, rh = 0; targetSize(dev.rt0, rw, rh);
 			bool intoMap = !isBack(dev.rt0) && rw == 1024 && rh == 1024;
@@ -2334,6 +2335,18 @@ static void drawImpl(const DrawCall& dc)
 				if (grab("ShadowInfo", m))
 				{
 					nRecvDraws++;
+					if (hMap)
+					{
+						// expected: rows 0/1 = +-0.5 * map rows + 0.5 in w (D3D clip -> texture space); a draw that carries last frame's matrix differs
+						float d = 0;
+						for (int k = 0; k < 4; k++)
+						{
+							d = std::max(d, std::fabs(m[k] - (0.5f * mapM[k] + (k == 3 ? 0.5f : 0.f))));
+							d = std::max(d, std::fabs(m[4 + k] - (-0.5f * mapM[4 + k] + (k == 3 ? 0.5f : 0.f))));
+							d = std::max(d, std::fabs(m[8 + k] - mapM[8 + k]));
+						}
+						if (d > 1e-4f) { nStale++; if (d > maxStale) { maxStale = d; staleHash = gFxDiagHash; } }
+					}
 					if (gFxDiagHash == 0x778fb6c9) { if (!hT) { memcpy(recvT, m, 64); hT = true; } }
 					else if (!hO) { memcpy(recvO, m, 64); hO = true; }
 				}
@@ -2344,7 +2357,7 @@ static void drawImpl(const DrawCall& dc)
 		// cc3_postdiag: SHM - after the map pass of every frame is finished (first draw that is not into the map), read the
 		// 1024x1024 R32F map back and log how much of it is covered (< 1.0), its centroid and min depth: does the
 		// map CONTENT flicker from frame to frame while the camera moves, or only what samples it? (up to 600 lines)
-		static const bool on = access("/sdcard/cc3_postdiag", F_OK) == 0;
+		static const bool on = access("/sdcard/cc3_shmap", F_OK) == 0;
 		static GLint mapFbo = 0; static bool wasInto = false; static int lines = 0;
 		if (on && lines < 600)
 		{
