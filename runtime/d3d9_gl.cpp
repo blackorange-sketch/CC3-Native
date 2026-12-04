@@ -3362,7 +3362,9 @@ static void reclaimGuestData()
 		{
 			bytes += o->size; n++;
 			rt::gfree(o->data); o->data = 0;
-			o->glVer = 0;
+			bool isTex = o->iface == ITexture || o->iface == ICube || o->iface == IVolume;
+			if (isTex && o->glTex && o->glVer == o->ver) o->dataReaped = true;   // the GL texture still holds the picture
+			else o->glVer = 0;
 		}
 		requeueReleased(o);
 	}
@@ -3385,6 +3387,18 @@ static void reapReleased(uint32_t frame)
 		// fills up (CC3 reloads every texture when the settings change), only a few seconds
 		uint32_t keep = pressure ? 120 : 1800;
 		if (bound || frame - o->lastUse < keep || o->lastUse > frame) { requeueReleased(o); continue; }
+		// A released texture can still be drawn by the game (it keeps a reference our count misses): its guest copy goes
+		// (that is what fills the 32-bit heap), the GL texture stays for 10 minutes more, so a later draw still shows
+		// the picture instead of black (menu buttons after a battle / a resolution change).
+		bool isTex = o->iface == ITexture || o->iface == ICube || o->iface == IVolume;
+		if (isTex && o->glTex && !o->rtTex && frame - o->lastUse < 18000)
+		{
+			if (o->ownsData && o->data && o->glVer == o->ver) { freedBytes += o->size; rt::gfree(o->data); o->data = 0; o->dataReaped = true; }
+			requeueReleased(o);
+			continue;
+		}
+		if (o->dataReaped && frame - o->lastUse < 18000) { requeueReleased(o); continue; }
+		o->dataReaped = false;
 		if (o->glTex) { glDeleteTextures(1, &o->glTex); o->glTex = 0; gFboDirty = true; gTexBindDirty = true; }
 		if (o->glBuf) { glDeleteBuffers(1, &o->glBuf); o->glBuf = 0; invalidateAttribCache(); }
 		o->glVer = 0; o->glSize = 0;

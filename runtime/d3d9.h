@@ -54,6 +54,7 @@ struct Obj
 	bool mipDirty = false;            // auto-mipmapped render target drawn to since its mip chain was last generated
 	uint32_t lastUse = 0;             // frame of the last draw / attachment use
 	bool released = false;            // refcount reached zero: queued for reclamation
+	bool dataReaped = false;          // released texture: guest copy freed, GL texture kept (the game may still draw it)
 	std::vector<Obj*> levelSurf;      // texture / cube: the surface of each level and face, made on first GetSurfaceLevel
 };
 
