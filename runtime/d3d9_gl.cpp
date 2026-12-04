@@ -2223,7 +2223,7 @@ static void drawImpl(const DrawCall& dc)
 		bool post = h == 0x4513f1cd || h == 0x9d52aa40 || h == 0x59462bf1 || h == 0x941599d0 || h == 0x263e4159;
 		bool tree = h == 0x121ed439 && gFxDiagTech == 0;
 		// move orders: line renderers, connection lines, decals (target marker), cpu particles
-		bool hint = h == 0x54ff7ecf || h == 0x69614a6f || (h == 0x8af8c42e && gFxDiagTech != 5) || h == 0xdf302647;
+		bool hint = h == 0x54ff7ecf || h == 0x69614a6f || (h == 0x8af8c42e && gFxDiagTech == 1 && gFrameNo > 1800);
 		static int hintN = 0;
 		if (on && hint && hintN < 60 && total < 460) { hintN++; total++; goto pdLog; }
 		if (on && gFrameNo >= 1800 && total < 400 && ((post && (diagFrame == 0 || diagFrame == gFrameNo)) || (tree && treeN < 6)))
