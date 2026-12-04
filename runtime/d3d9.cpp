@@ -209,8 +209,17 @@ static std::vector<Obj*> releasedQ;
 // A reference D3D itself keeps (a texture set on the device or on an effect parameter): taken on the new object,
 // dropped on the old one. Games release their own reference right after setting a texture; without this the
 // texture counted as released while still in use and was reclaimed (textures flickering and vanishing).
+// A surface of a texture level has no reference count of its own in D3D9: AddRef/Release on it count on the texture
+// (the game may release the texture and keep only a level surface; the texture must live on - else its storage was
+// reclaimed and the picture came back black: menu buttons after a battle).
+static Obj* refOwner(Obj* o)
+{
+	if (o && o->iface == ISurface && o->parent) if (Obj* p = objectAt(o->parent)) return p;
+	return o;
+}
 void holdRef(Obj* oldO, Obj* newO)
 {
+	oldO = refOwner(oldO); newO = refOwner(newO);
 	if (oldO == newO) return;
 	if (newO) newO->ref++;
 	if (oldO && --oldO->ref <= 0) noteReleased(oldO);
@@ -394,10 +403,11 @@ static void reviveStorage(Obj* o)
 }
 
 // ---- IUnknown-ish
-H("Common::AddRef") { o->ref++; SET(o->ref); } END;
+H("Common::AddRef") { o = refOwner(o); o->ref++; SET(o->ref); } END;
 H("Common::Release")
 {
 	if (!o) { SET(0); return; }
+	o = refOwner(o);
 	int r = --o->ref;
 	if (r <= 0) noteReleased(o);
 	SET(r < 0 ? 0 : r);
@@ -422,7 +432,7 @@ H("Common::QueryInterface")
 	}
 	if (!o) ok = false;
 	if (ARG(2)) guest::store<uint32_t>(ARG(2), ok ? o->addr : 0);
-	if (ok) o->ref++;
+	if (ok) refOwner(o)->ref++;
 	SET(ok ? 0 : 0x80004002);
 } END;
 H("Common::GetDevice") { if (ARG(1) && theDevice) { guest::store<uint32_t>(ARG(1), theDevice->addr); theDevice->ref++; } SET(0); } END;
@@ -629,7 +639,7 @@ H("IDirect3DDevice9::GetSoftwareVertexProcessing") { SET(0); } END;
 // ---- resources: textures
 H("IDirect3DTexture9::GetLevelCount") { SET(o->levels); } END;
 H("IDirect3DTexture9::GetLevelDesc") { Obj tmp = *o; tmp.w = std::max(1u, o->w >> ARG(1)); tmp.h = std::max(1u, o->h >> ARG(1)); fillDesc(ARG(2), &tmp); SET(0); } END;
-H("IDirect3DTexture9::GetSurfaceLevel") { Obj* s = surfaceOfLevel(o, ARG(1), 0); if (!s) { SET(0x8876086c); return; } writeOut(ARG(2), s); SET(0); } END;
+H("IDirect3DTexture9::GetSurfaceLevel") { Obj* s = surfaceOfLevel(o, ARG(1), 0); if (!s) { SET(0x8876086c); return; } o->ref++; writeOut(ARG(2), s); SET(0); } END;
 static void markLocked(Obj* o, uint32_t off, uint32_t size)
 {
 	uint32_t hi = (size == 0 || off + size > o->size) ? o->size : off + size;
@@ -659,7 +669,7 @@ H("IDirect3DVertexBuffer9::Unlock") { o->ver++; SET(0); } END;
 H("IDirect3DIndexBuffer9::Unlock") { o->ver++; SET(0); } END;
 H("IDirect3DCubeTexture9::GetLevelCount") { SET(o->levels); } END;
 H("IDirect3DCubeTexture9::GetLevelDesc") { Obj tmp = *o; tmp.w = tmp.h = std::max(1u, o->w >> ARG(1)); fillDesc(ARG(2), &tmp); SET(0); } END;
-H("IDirect3DCubeTexture9::GetCubeMapSurface") { Obj* s = surfaceOfLevel(o, ARG(2), ARG(1)); if (!s) { SET(0x8876086c); return; } writeOut(ARG(3), s); SET(0); } END;
+H("IDirect3DCubeTexture9::GetCubeMapSurface") { Obj* s = surfaceOfLevel(o, ARG(2), ARG(1)); if (!s) { SET(0x8876086c); return; } o->ref++; writeOut(ARG(3), s); SET(0); } END;
 H("IDirect3DCubeTexture9::LockRect")
 { reviveStorage(o);
 	uint32_t face = ARG(1), lvl = ARG(2), pLocked = ARG(3);
