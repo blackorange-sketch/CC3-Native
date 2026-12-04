@@ -490,7 +490,10 @@ std::string modulePath() { return "C:\\CC3\\RetailExe\\" + config.gameVersion + 
 std::string commandLine()
 {
 	std::string sku = !config.skuDef.empty() ? config.skuDef : std::string(gb::kSkuPrefix) + "_" + config.language + "_" + config.gameVersion + ".SkuDef";
-	return "\"" + modulePath() + "\" -config " + sku + " -win";
+	// extra game switches (for example -noBloom) from /sdcard/cc3_args
+	std::string extra;
+	if (FILE* f = fopen("/sdcard/cc3_args", "r")) { char b[256] = {}; size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); extra.assign(b, n); for (char& ch : extra) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' '; while (!extra.empty() && extra.back() == ' ') extra.pop_back(); if (!extra.empty()) extra = " " + extra; }
+	return "\"" + modulePath() + "\" -config " + sku + " -win" + extra;
 }
 }
 namespace rt { bool verbose() { static bool v = access("/sdcard/cc3_verbose", F_OK) == 0; return v; } }
