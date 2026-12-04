@@ -1077,7 +1077,7 @@ void bindSamplers(Prog* p, ShaderObj* ps)
 		GLuint name = 0;
 		bool noFilter = false;
 		static const bool noShadowTest = access("/sdcard/cc3_noshadowtest", F_OK) == 0;
-		if (noShadowTest && t && target == GL_TEXTURE_2D && texOwner(t)->fmt == 114 && texOwner(t)->rtTex && texOwner(t)->w == 1024)
+		if (noShadowTest && t && target == GL_TEXTURE_2D && texOwner(t)->fmt == 114 && texOwner(t)->rtTex && (texOwner(t)->w == 1024 || texOwner(t)->w == 2048))
 		{
 			// A/B: the shadow map replaced by a 1x1 texture holding 1.0 (the far plane) - nothing is in shadow
 			static GLuint white = 0;
@@ -1432,7 +1432,7 @@ void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float
 	{
 		static const bool pd = access("/sdcard/cc3_postdiag", F_OK) == 0;
 		static int n = 0;
-		if (pd && !isBack(dev.rt0) && tw == 1024 && th == 1024 && n < 500)
+		if (pd && !isBack(dev.rt0) && tw == th && (tw == 1024 || tw == 2048) && n < 500)
 		{
 			n++;
 			uint32_t dw = 0, dh = 0; if (dev.ds) { dw = dev.ds->w; dh = dev.ds->h; }
@@ -2334,7 +2334,7 @@ static void drawImpl(const DrawCall& dc)
 				fr = gFrameNo; hMap = hT = hO = false; nMapDraws = nRecvDraws = 0; nStale = 0; maxStale = 0; staleHash = 0;
 			}
 			uint32_t rw = 0, rh = 0; targetSize(dev.rt0, rw, rh);
-			bool intoMap = !isBack(dev.rt0) && rw == 1024 && rh == 1024;
+			bool intoMap = !isBack(dev.rt0) && rw == rh && (rw == 1024 || rw == 2048);
 			auto grab = [&](const char* name, float* dst) {
 				for (auto& cc : vs->info.ctab)
 					if (cc.regSet == 2 && cc.name == name && cc.regIndex + 4 <= 256) { memcpy(dst, dev.vsF + 4 * cc.regIndex, 64); return true; }
@@ -2430,9 +2430,9 @@ static void drawImpl(const DrawCall& dc)
 		if (on && gFrameNo >= 1800)
 		{
 			uint32_t rw = 0, rh = 0; targetSize(dev.rt0, rw, rh);
-			bool intoMap = !isBack(dev.rt0) && rw == 1024 && rh == 1024;
+			bool intoMap = !isBack(dev.rt0) && rw == rh && (rw == 1024 || rw == 2048);
 			bool usesMap = false;
-			for (int i = 0; i < 8; i++) if (Obj* t = dev.tex[i]) { Obj* ow = texOwner(t); if (ow->fmt == 114 && ow->w == 1024 && ow->rtTex) usesMap = true; }
+			for (int i = 0; i < 8; i++) if (Obj* t = dev.tex[i]) { Obj* ow = texOwner(t); if (ow->fmt == 114 && (ow->w == 1024 || ow->w == 2048) && ow->rtTex) usesMap = true; }
 			bool want = (intoMap && nMap < 4) || (usesMap && isBack(dev.rt0) && (nUse < 3 || (gFxDiagHash != lastH && nUse < 10)));
 			if (want)
 			{
