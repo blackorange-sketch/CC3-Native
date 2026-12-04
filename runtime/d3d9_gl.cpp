@@ -2222,10 +2222,15 @@ static void drawImpl(const DrawCall& dc)
 		uint32_t h = gFxDiagHash;
 		bool post = h == 0x4513f1cd || h == 0x9d52aa40 || h == 0x59462bf1 || h == 0x941599d0 || h == 0x263e4159;
 		bool tree = h == 0x121ed439 && gFxDiagTech == 0;
+		// move orders: line renderers, connection lines, decals (target marker), cpu particles
+		bool hint = h == 0x54ff7ecf || h == 0x69614a6f || (h == 0x8af8c42e && gFxDiagTech != 5) || h == 0xdf302647;
+		static int hintN = 0;
+		if (on && hint && hintN < 60 && total < 460) { hintN++; total++; goto pdLog; }
 		if (on && gFrameNo >= 1800 && total < 400 && ((post && (diagFrame == 0 || diagFrame == gFrameNo)) || (tree && treeN < 6)))
 		{
 			if (post) diagFrame = gFrameNo; else treeN++;
 			total++;
+		pdLog:
 			uint32_t rw = 0, rh = 0; targetSize(dev.rt0, rw, rh);
 			log("PD frame %u fx %08x tech %u pass %u prim %u cnt %u idx %d up %d | z %u zw %u zfunc %u blend %u src %u dst %u op %u cull %u atest %u aref %u cw %x srgb %u | rt %s %ux%u vp %u,%u,%u,%u scissor %u",
 				gFrameNo, h, gFxDiagTech, gFxDiagPass, dc.prim, dc.primCount, (int)dc.indexed, dc.upVerts ? 1 : 0, dev.rs[7], dev.rs[14], dev.rs[23], dev.rs[27], dev.rs[19], dev.rs[20], dev.rs[171],
