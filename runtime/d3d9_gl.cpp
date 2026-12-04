@@ -3395,15 +3395,20 @@ static void reapReleased(uint32_t frame)
 		// A released texture can still be drawn by the game (it keeps a reference our count misses): its guest copy goes
 		// (that is what fills the 32-bit heap), the GL texture stays for 10 minutes more, so a later draw still shows
 		// the picture instead of black (menu buttons after a battle / a resolution change).
+		// Bounded: the game makes and drops ~10 textures a second; keeping all of them for long filled the GPU memory
+		// (buildings went black after ~12 minutes). At most 160 MiB of such textures, each for 2 minutes.
+		static uint64_t keptBytes = 0;
+		const uint32_t keepGl = 3600;
 		bool isTex = o->iface == ITexture || o->iface == ICube || o->iface == IVolume;
-		if (isTex && o->glTex && !o->rtTex && frame - o->lastUse < 18000)
+		if (isTex && o->glTex && !o->rtTex && !o->dataReaped && frame - o->lastUse < keepGl && keptBytes + o->glSize < (160ull << 20))
 		{
-			if (o->ownsData && o->data && o->glVer == o->ver) { freedBytes += o->size; rt::gfree(o->data); o->data = 0; o->dataReaped = true; }
+			if (o->ownsData && o->data && o->glVer == o->ver) { freedBytes += o->size; rt::gfree(o->data); o->data = 0; }
+			o->dataReaped = true; keptBytes += o->glSize;
 			requeueReleased(o);
 			continue;
 		}
-		if (o->dataReaped && frame - o->lastUse < 18000) { requeueReleased(o); continue; }
-		o->dataReaped = false;
+		if (o->dataReaped && frame - o->lastUse < keepGl) { requeueReleased(o); continue; }
+		if (o->dataReaped) { keptBytes -= std::min<uint64_t>(keptBytes, o->glSize); o->dataReaped = false; }
 		if (o->glTex) { glDeleteTextures(1, &o->glTex); o->glTex = 0; gFboDirty = true; gTexBindDirty = true; }
 		if (o->glBuf) { glDeleteBuffers(1, &o->glBuf); o->glBuf = 0; invalidateAttribCache(); }
 		o->glVer = 0; o->glSize = 0;
