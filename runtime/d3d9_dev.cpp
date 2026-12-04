@@ -29,6 +29,16 @@ DevState::DevState()
 	for (auto& s : samp) { s[1] = s[2] = s[3] = 1; s[5] = s[6] = 1; s[7] = 0; s[10] = 1; }
 }
 
+// IDirect3DDevice9::Reset puts render and sampler states back to their defaults; the game relies on that after a
+// resolution change (states it left set before the reset otherwise stay in force: everything came out dark).
+void resetDefaultStates()
+{
+	static DevState* d = new DevState();
+	memcpy(dev.rs, d->rs, sizeof dev.rs);
+	memcpy(dev.samp, d->samp, sizeof dev.samp);
+	memset(dev.scissor, 0, sizeof dev.scissor);
+}
+
 static const char* const kRsName(uint32_t) { return ""; }
 static uint32_t stateIdx(uint32_t v) { return v & 255; }
 

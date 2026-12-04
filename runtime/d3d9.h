@@ -101,6 +101,7 @@ struct DevState
 	DevState();
 };
 extern DevState dev;
+void resetDefaultStates();
 extern Obj* gBackBuffer;
 extern Obj* gDefaultDs;
 extern uint32_t backW, backH;
