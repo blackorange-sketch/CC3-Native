@@ -1,3 +1,5 @@
+#include <sched.h>
+#include <unistd.h>
 #include "game_build.h"
 #include <cmath>
 // KERNEL32 replacement: threads, synchronization, files, memory, time, misc.
@@ -18,6 +20,7 @@
 #include "steam.h"
 
 #define K "KERNEL32.dll"
+int cc3_oneCore();
 using namespace rt;
 void profThread(uint32_t guestTid);   // prof.cpp
 
@@ -166,8 +169,17 @@ void csDelete(uint32_t cs)
 std::mutex tlsMu;
 bool tlsUsed[64];
 
+static void pinOneCore()
+{
+	int k = cc3_oneCore();
+	if (k < 0) return;
+	cpu_set_t set; CPU_ZERO(&set); CPU_SET(k, &set);
+	sched_setaffinity(0, sizeof set, &set);
+}
+
 void threadMain(ThreadObj* t)
 {
+	pinOneCore();
 	CPU cpu;
 	uint32_t low, top = newGuestStack(low);
 	tctx.cpu = &cpu;
@@ -245,6 +257,7 @@ uint32_t spawnMainThread(CPU* c)
 	tctx.cpu = c;
 	tctx.tid = nextTid++;
 	pthread_setname_np(pthread_self(), "g4096-main");
+	pinOneCore();
 	::profThread(tctx.tid);
 	tctx.stackTop = top;
 	tctx.teb = makeTeb(low, top, tctx.tid);
@@ -1265,4 +1278,19 @@ void fxExportFlush()
 	log("fx export: %u effects (%u KiB) -> %s%s", n, offset >> 10, kFxZip, ok ? "" : " FAILED");
 	fxFiles.clear();
 }
+}
+
+// /sdcard/cc3_onecore: every game thread on one core (the file may hold the core number, else the last core). Test for
+// races that only show with real parallel threads on ARM's weaker memory ordering.
+int cc3_oneCore()
+{
+	static const int c = [] {
+		FILE* f = fopen("/sdcard/cc3_onecore", "r");
+		if (!f) return -1;
+		int v = -1; if (fscanf(f, "%d", &v) != 1) v = -1; fclose(f);
+		if (v < 0) v = (int)sysconf(_SC_NPROCESSORS_CONF) - 1;
+		rt::log("onecore: all game threads on core %d", v);
+		return v;
+	}();
+	return c;
 }

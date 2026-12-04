@@ -34,6 +34,7 @@
 #include "gfx.h"
 #include "glrec.h"
 #include "gputime.h"
+int cc3_oneCore();
 namespace rt { uint64_t limiterCpuUs(); extern std::mutex gGammaMu; extern uint16_t gGamma[768]; extern std::atomic<uint32_t> gGammaVer; }
 namespace d3d { std::atomic<int> gViewProjReg{-1}; }   // vertex shader register of the camera matrix (the engine sets it; found in d3d9_fx)
 
@@ -3281,6 +3282,7 @@ static void presentImpl()
 			for (int i = 0; i < ncpu; i++) t += " " + std::to_string(freq[i] / 1000) + "MHz/" + std::to_string(cap[i]);
 			log("perf: cores (top clock / capacity):%s", t.c_str());
 		}
+		if (cc3_oneCore() >= 0) { CPU_ZERO(&set); CPU_SET(cc3_oneCore(), &set); picked = 1; }
 		int ra = picked ? sched_setaffinity(0, sizeof set, &set) : -1;
 		int rp = setpriority(PRIO_PROCESS, (id_t)gettid(), -10);
 		::profStart();
