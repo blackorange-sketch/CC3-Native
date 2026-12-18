@@ -505,10 +505,15 @@ bool game_gate(CPU* c, uint32_t fn)   // true = skip the call (eax = the value g
 	{
 		// the shadow map's camera, about to get its transform: the game fits it to the visible ground anew every frame
 		// without keeping to whole texels, so shadows crawled and casters dropped in and out (shadowsnap.h, as in RA3)
-		if (guest::load<uint32_t>(c->r[ESP]) != gb::ShadowCamRet) return false;
+		uint32_t ret = guest::load<uint32_t>(c->r[ESP]);
+		if (ret != gb::ShadowCamRet && ret != gb::ShadowCamRet2) return false;
+		static uint32_t byRet[2] = {}, byRetLogged = 0;
+		byRet[ret == gb::ShadowCamRet2]++;
+		if (byRetLogged < 4 && byRet[0] + byRet[1] == (900u << byRetLogged)) { byRetLogged++; rt::log("shadows: fits %u (85d220) + %u (85c071)", byRet[0], byRet[1]); }
 		static const bool on = [] { bool off = access("/sdcard/cc3_noshadowsnap", F_OK) == 0; rt::log("shadows: camera on whole texels %s", off ? "off (cc3_noshadowsnap)" : "on"); return !off; }();
 		if (!on) return false;
-		static shadowsnap::State st;
+		static shadowsnap::State sts[2];
+		shadowsnap::State& st = sts[ret == gb::ShadowCamRet2];
 		uint32_t m = guest::load<uint32_t>(c->r[ESP] + 4), cam = c->r[ECX];
 		float a[12], v[4];
 		for (int i = 0; i < 12; i++) a[i] = guest::load<float>(m + 4 * i);
