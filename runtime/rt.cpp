@@ -501,6 +501,12 @@ namespace rt { bool verbose() { static bool v = access("/sdcard/cc3_verbose", F_
 // Per-game call hooks of the recompiled code (lifter env CC3_GATES / CC3_HOOKS).
 bool game_gate(CPU* c, uint32_t fn)   // true = skip the call (eax = the value given in CC3_GATES)
 {
+	if (fn == gb::ShadowCullBox || fn == gb::ShadowCullSphere)
+	{
+		// test: /sdcard/cc3_nocastercull - every object casts a shadow (nothing culled for the shadow map)
+		static const bool off = [] { bool o = access("/sdcard/cc3_nocastercull", F_OK) == 0; rt::log("shadows: caster culling %s", o ? "off (cc3_nocastercull)" : "on"); return o; }();
+		return off;   // skipped call returns eax 0 = not culled
+	}
 	if (fn == gb::CamSetTransform)
 	{
 		// the shadow map's camera, about to get its transform: the game fits it to the visible ground anew every frame

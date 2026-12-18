@@ -19,6 +19,8 @@ constexpr uint32_t TexSizePow2 = 0x00747837, DevCapsPtr = 0x00bfeda4;
 constexpr uint32_t GridSetup = 0x00813b2e;
 // CameraClass::Set_Transform (vtable +0x4c) and its return address in W3DShadowMapManager's fit of the shadow map
 // camera (after Set_View_Plane(min, max) at 0x7366c8: view plane min +0xc4, max +0xcc, aspect +0xd4) - gated
+// ShadowMapCamera's own culling (vtable slots 110/111: box and sphere against its plane list at +0x428) - gated
+constexpr uint32_t ShadowCullBox = 0x00849822, ShadowCullSphere = 0x00849869;
 constexpr uint32_t CamSetTransform = 0x00730775, ShadowCamRet = 0x0085d220, ShadowCamRet2 = 0x0085c071;   // two fits: 0x85b646 and the one before 0x85d220
 // map loading (logged): chunk stream on a file (size at +0x14) and WorldHeightMap's chunk parse
 constexpr uint32_t ChunkStreamCtor = 0x0056d658, HeightMapParse = 0x00827a88;
