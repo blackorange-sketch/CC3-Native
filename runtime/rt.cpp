@@ -1,4 +1,5 @@
 #include "game_build.h"
+#include "shadowsnap.h"
 #include <string>
 #include <chrono>
 #include <thread>
@@ -500,6 +501,28 @@ namespace rt { bool verbose() { static bool v = access("/sdcard/cc3_verbose", F_
 // Per-game call hooks of the recompiled code (lifter env CC3_GATES / CC3_HOOKS).
 bool game_gate(CPU* c, uint32_t fn)   // true = skip the call (eax = the value given in CC3_GATES)
 {
+	if (fn == gb::CamSetTransform)
+	{
+		// the shadow map's camera, about to get its transform: the game fits it to the visible ground anew every frame
+		// without keeping to whole texels, so shadows crawled and casters dropped in and out (shadowsnap.h, as in RA3)
+		if (guest::load<uint32_t>(c->r[ESP]) != gb::ShadowCamRet) return false;
+		static const bool on = [] { bool off = access("/sdcard/cc3_noshadowsnap", F_OK) == 0; rt::log("shadows: camera on whole texels %s", off ? "off (cc3_noshadowsnap)" : "on"); return !off; }();
+		if (!on) return false;
+		static shadowsnap::State st;
+		uint32_t m = guest::load<uint32_t>(c->r[ESP] + 4), cam = c->r[ECX];
+		float a[12], v[4];
+		for (int i = 0; i < 12; i++) a[i] = guest::load<float>(m + 4 * i);
+		for (int i = 0; i < 4; i++) v[i] = guest::load<float>(cam + 0xc4 + 4 * i);   // the view plane: min x, min y, max x, max y
+		float hw = (v[2] - v[0]) / 2, hh = (v[3] - v[1]) / 2, ow = st.hw, oh = st.hh;
+		if (!shadowsnap::snap(st, a, v)) return false;
+		for (int i = 0; i < 12; i++) guest::store<float>(m + 4 * i, a[i]);
+		for (int i = 0; i < 4; i++) guest::store<float>(cam + 0xc4 + 4 * i, v[i]);
+		guest::store<float>(cam + 0xd4, (v[2] - v[0]) / (v[3] - v[1]));
+		static uint32_t calls = 0, sizes = 0;
+		calls++;
+		if (ow != st.hw || oh != st.hh) if (sizes++ < 12) rt::log("shadows: map covers %.0f x %.0f (needed %.0f x %.0f), call %u", st.hw * 2, st.hh * 2, hw * 2, hh * 2, calls);
+		return false;
+	}
 	if (fn == gb::ResModeCheck)
 	{
 		// with Wide screen on, the modes of the screen's own shape join the resolution list (the game accepts

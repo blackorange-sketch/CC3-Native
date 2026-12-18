@@ -17,6 +17,9 @@ constexpr uint32_t ResModeCheck = 0x0044ed42;
 constexpr uint32_t TexSizePow2 = 0x00747837, DevCapsPtr = 0x00bfeda4;
 // partition / shroud grid set-up from the map (width, height, border) and PartitionCellSize (logged, then runs)
 constexpr uint32_t GridSetup = 0x00813b2e;
+// CameraClass::Set_Transform (vtable +0x4c) and its return address in W3DShadowMapManager's fit of the shadow map
+// camera (after Set_View_Plane(min, max) at 0x7366c8: view plane min +0xc4, max +0xcc, aspect +0xd4) - gated
+constexpr uint32_t CamSetTransform = 0x00730775, ShadowCamRet = 0x0085d220;
 // map loading (logged): chunk stream on a file (size at +0x14) and WorldHeightMap's chunk parse
 constexpr uint32_t ChunkStreamCtor = 0x0056d658, HeightMapParse = 0x00827a88;
 // chunk parsing (logged): read a chunk header (returns AsciiString* name), the parse loop (al), HeightMapData parser
